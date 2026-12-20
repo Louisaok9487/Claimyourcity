@@ -1,0 +1,125 @@
+<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claim Your City NZ</title><style>:root{--bg:#0d1b2a;--panel:#14273b;--fg:#e8eef5;--muted:#8fa3b8;--empty:#24384d;--line:#0d1b2a}
+@media (prefers-color-scheme:light){:root{--bg:#eef3f8;--panel:#fff;--fg:#14202c;--muted:#5b6b7b;--empty:#d3dde7;--line:#eef3f8}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;padding:.8rem 1rem}
+h1{font-size:1.25rem;margin:0}h1 span{color:#f5b041}
+#mode{font-size:.7rem;padding:.2rem .5rem;border-radius:99px;font-weight:700}.live{background:#1e8449;color:#fff}.demo{background:#b9770e;color:#fff}
+.you{margin-left:auto;display:flex;gap:.5rem;align-items:center;font-size:.9rem}#team{font-weight:800}
+button{background:#f5b041;color:#14202c;border:0;border-radius:8px;padding:.45rem .8rem;font-weight:700;cursor:pointer}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:1rem;padding:0 1rem 1rem}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+.mapwrap{background:var(--panel);border-radius:14px;padding:.5rem}
+#map{width:100%;height:auto;max-height:82vh;display:block}
+#map polygon{stroke:var(--line);stroke-width:1.5;cursor:pointer;transition:fill .3s}
+#map polygon.sel{stroke:#fff;stroke-width:2.5}#map polygon:hover{filter:brightness(1.25)}
+@media (prefers-color-scheme:light){#map polygon.sel{stroke:#14202c}}
+.dot{fill:#fff;stroke:#000;stroke-width:1;pointer-events:none;opacity:.8}
+aside{display:flex;flex-direction:column;gap:1rem}
+.card{background:var(--panel);border-radius:14px;padding:.8rem 1rem}.card h2{font-size:.95rem;margin:0 0 .5rem}
+ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:.5rem;padding:.25rem 0;font-size:.88rem}
+li span:last-child{margin-left:auto;color:var(--muted)}li.me b,li.me{color:#f5b041}
+.sw{width:12px;height:12px;border-radius:3px;flex:none}.stat{display:flex;justify-content:space-between;font-size:.9rem;padding:.15rem 0}.small{color:var(--muted);font-size:.78rem}
+.pop{position:fixed;pointer-events:none;font-weight:900;font-size:1.2rem;animation:up .7s ease-out forwards;text-shadow:0 1px 2px #000}
+@keyframes up{to{transform:translateY(-40px);opacity:0}}
+dialog{border:0;border-radius:14px;background:var(--panel);color:var(--fg);max-width:360px;width:90%}dialog::backdrop{background:#0008}
+select{width:100%;padding:.5rem;margin:.6rem 0;font-size:1rem;border-radius:8px}
+#toast{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:#c0392b;color:#fff;padding:.5rem 1rem;border-radius:8px;opacity:0;transition:.3s;pointer-events:none}#toast.on{opacity:1}
+</style></head><body>
+<header><h1>Claim Your City <span>NZ</span></h1><span id="mode"></span><span class="small" id="online"></span>
+<div class="you">Your team: <span id="team">—</span><button id="change" type="button">Change</button></div></header>
+<main><div class="mapwrap"><svg id="map" viewBox="0 0 990 1310" role="img" aria-label="Map of New Zealand regions"></svg></div>
+<aside><div class="card"><h2>⏱ Week ends Sunday 8pm</h2><div class="stat"><span>Time left</span><b id="cd"></b></div><div class="stat"><span>Your clicks</span><b id="mine">0</b></div>
+<p class="small">Tap a region to add points for your city. The city with the most points in a region owns it.</p></div>
+<div class="card"><h2>📍 <span id="rname"></span></h2><ul id="rinfo"></ul></div>
+<div class="card"><h2>🏆 Leaderboard (regions · points)</h2><ul id="lb"></ul></div>
+<p class="small">Schematic map — regions are approximate, not official boundaries.</p></aside></main>
+<dialog id="picker"><h2>Pick your city</h2><p class="small" id="note"></p><select id="citysel" aria-label="City"></select>
+<p class="small">You can change city once per week.</p><button id="pickok" type="button">Join the battle</button></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>const CITIES=[["Auckland",-36.85,174.76,"Auckland"],["Christchurch",-43.53,172.64,"Canterbury"],["Wellington",-41.29,174.78,"Wellington"],["Hamilton",-37.79,175.28,"Waikato"],["Tauranga",-37.69,176.17,"Bay of Plenty"],["Lower Hutt",-41.21,174.91,"Wellington"],["Dunedin",-45.87,170.50,"Otago"],["Palmerston North",-40.36,175.61,"Manawatū-Whanganui"],["Napier",-39.49,176.91,"Hawke's Bay"],["Hibiscus Coast",-36.61,174.70,"Auckland"],["Porirua",-41.13,174.84,"Wellington"],["New Plymouth",-39.06,174.08,"Taranaki"],["Rotorua",-38.14,176.25,"Bay of Plenty"],["Whangārei",-35.73,174.32,"Northland"],["Nelson",-41.27,173.28,"Nelson"],["Hastings",-39.64,176.84,"Hawke's Bay"],["Invercargill",-46.41,168.35,"Southland"],["Upper Hutt",-41.12,175.07,"Wellington"],["Whanganui",-39.93,175.05,"Manawatū-Whanganui"],["Gisborne",-38.66,178.02,"Gisborne"],["Blenheim",-41.51,173.96,"Marlborough"],["Pukekohe",-37.20,174.90,"Auckland"],["Timaru",-44.40,171.25,"Canterbury"],["Taupō",-38.69,176.07,"Waikato"],["Cambridge",-37.88,175.47,"Waikato"],["Queenstown",-45.03,168.66,"Otago"],["Rolleston",-43.59,172.38,"Canterbury"],["Ashburton",-43.90,171.75,"Canterbury"],["Feilding",-40.23,175.57,"Manawatū-Whanganui"],["Masterton",-40.95,175.66,"Wellington"]];
+const OTHER="Other NZ";
+const SEEDS={"Northland":[[173.8,-35.4],[173.1,-34.8]],"Auckland":[[174.7,-36.8],[174.6,-36.4]],"Waikato":[[175.3,-37.9],[175.7,-36.9],[175.8,-38.7]],"Bay of Plenty":[[176.5,-38.0],[177.2,-38.2]],"Gisborne":[[178.0,-38.4]],"Hawke's Bay":[[176.8,-39.5],[177.3,-39.1]],"Taranaki":[[174.2,-39.3]],"Manawatū-Whanganui":[[175.4,-39.6],[175.7,-40.3],[176.2,-40.4]],"Wellington":[[175.2,-41.2],[175.6,-40.9]],"Tasman":[[172.6,-41.3],[172.6,-41.9]],"Nelson":[[173.3,-41.2]],"Marlborough":[[173.8,-41.5],[173.4,-42.1]],"West Coast":[[171.2,-42.4],[170.0,-43.3],[171.8,-41.6]],"Canterbury":[[172.2,-43.5],[171.3,-44.1],[172.9,-42.7]],"Otago":[[170.2,-45.3],[169.2,-44.7]],"Southland":[[168.3,-46.1],[167.3,-45.5]]};
+const NORTH=[[172.68,-34.43],[173.0,-34.4],[174.3,-35.3],[174.5,-35.7],[174.8,-36.3],[175.0,-36.8],[175.5,-36.5],[175.9,-37.0],[176.2,-37.6],[177.0,-37.9],[178.0,-37.6],[178.55,-37.69],[178.4,-38.4],[178.0,-38.7],[177.9,-39.2],[177.0,-39.3],[176.9,-39.9],[176.5,-40.5],[176.0,-41.0],[175.6,-41.4],[175.29,-41.61],[175.2,-41.6],[174.8,-41.35],[175.0,-40.7],[175.2,-40.2],[174.9,-39.9],[174.2,-39.6],[173.75,-39.28],[174.1,-39.0],[174.6,-38.6],[174.7,-38.0],[174.7,-37.3],[174.4,-36.8],[174.0,-36.3],[173.4,-35.5],[172.7,-34.8]];
+const SOUTH=[[172.7,-40.5],[173.0,-40.8],[173.3,-41.2],[174.0,-40.9],[174.3,-41.2],[174.2,-41.7],[173.9,-42.2],[173.3,-42.9],[172.8,-43.3],[173.1,-43.8],[172.4,-43.9],[171.8,-44.2],[171.25,-44.4],[171.0,-45.0],[170.7,-45.8],[169.8,-46.4],[168.9,-46.6],[168.3,-46.6],[167.6,-46.2],[166.5,-45.7],[166.9,-45.0],[167.8,-44.4],[168.6,-43.9],[169.5,-43.6],[170.3,-43.1],[171.0,-42.6],[171.5,-41.8],[172.1,-41.2],[172.5,-40.7]];
+
+// ===== CONFIG: paste your Supabase values here (leave blank for demo mode) =====
+const SUPABASE_URL="https://tnujsnfzymuuvgpewlfs.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_M-HAsRZMXWADJa9cGKU2FQ_A9_1pD05";
+// ==============================================================================
+const LIVE=!!(SUPABASE_URL&&SUPABASE_ANON_KEY);
+const REGIONS=Object.keys(SEEDS);
+const TEAMS=CITIES.map(c=>c[0]).concat([OTHER]);
+const COLOR={};TEAMS.forEach((t,i)=>COLOR[t]=`hsl(${Math.round(i*137.508)%360} 70% ${i%2?48:58}%)`);
+const $=s=>document.querySelector(s);
+const COS=Math.cos(41*Math.PI/180),R=0.12;
+const px=(lon,lat)=>[(lon-166)*COS*100,(lat*-1-34)*100];
+function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function nearestRegion(lon,lat){let b=null,d=1e9;for(const r of REGIONS)for(const[a,o]of SEEDS[r]){const e=((lon-a)*COS)**2+(lat-o)**2;if(e<d){d=e;b=r}}return b}
+// build hexes
+const HEX=[];{const w=Math.sqrt(3)*R/COS,h=1.5*R;let row=0;for(let lat=-34.2;lat>-47;lat-=h,row++)for(let lon=166+(row%2?w/2:0);lon<179;lon+=w){if(inPoly(lon,lat,NORTH)||inPoly(lon,lat,SOUTH))HEX.push({lon,lat,r:nearestRegion(lon,lat)})}}
+let state={};REGIONS.forEach(r=>state[r]={});
+let me={id:localStorage.cycId||(localStorage.cycId=crypto.randomUUID()),city:localStorage.cycCity||null,clicks:0};
+let pending={},selected=REGIONS[1],detectNote="";
+function owner(r){let b=null,p=0;for(const[c,v]of Object.entries(state[r]))if(v>p){p=v;b=c}return b}
+function add(r,c,n){state[r][c]=(state[r][c]||0)+n}
+// ---- render
+function drawMap(){const svg=$("#map");const hx=R*100*1.0;let s="";
+ const pts=a=>{const[cx,cy]=a;let o=[];for(let k=0;k<6;k++){const t=Math.PI/180*(60*k-30);o.push((cx+hx*Math.cos(t)).toFixed(1)+","+(cy+hx*Math.sin(t)/1).toFixed(1))}return o.join(" ")};
+ HEX.forEach((h,i)=>{s+=`<polygon data-r="${h.r}" id="h${i}" points="${pts(px(h.lon,h.lat))}"/>`});
+ CITIES.forEach(c=>{const[x,y]=px(c[2],c[1]);s+=`<circle class="dot" cx="${x}" cy="${y}" r="5"><title>${c[0]}</title></circle>`});
+ svg.innerHTML=s;svg.querySelectorAll("polygon").forEach(p=>p.addEventListener("click",e=>hit(p.dataset.r,e)));}
+function paint(){HEX.forEach((h,i)=>{const o=owner(h.r),el=document.getElementById("h"+i);el.style.fill=o?COLOR[o]:"var(--empty)";el.classList.toggle("sel",h.r===selected)});
+ // leaderboard
+ const t={};TEAMS.forEach(c=>t[c]={c,own:0,pts:0});REGIONS.forEach(r=>{const o=owner(r);if(o)t[o].own++;for(const[c,v]of Object.entries(state[r]))t[c].pts+=v});
+ const L=Object.values(t).filter(x=>x.pts>0).sort((a,b)=>b.own-a.own||b.pts-a.pts);
+ $("#lb").innerHTML=L.slice(0,12).map((x,i)=>`<li class="${x.c===me.city?'me':''}"><span class="sw" style="background:${COLOR[x.c]}"></span><b>${i+1}. ${x.c}</b><span>${x.own} 🏳 · ${x.pts.toLocaleString()}</span></li>`).join("")||"<li>No clicks yet this week</li>";
+ const rs=Object.entries(state[selected]).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ $("#rname").textContent=selected;
+ $("#rinfo").innerHTML=rs.map(([c,v])=>`<li class="${c===me.city?'me':''}"><span class="sw" style="background:${COLOR[c]}"></span>${c}<span>${v.toLocaleString()}</span></li>`).join("")||"<li>Unclaimed — be first!</li>";
+ $("#mine").textContent=me.clicks.toLocaleString();$("#team").textContent=me.city||"—";$("#team").style.color=me.city?COLOR[me.city]:"";}
+// ---- clicks
+let stamps=[];
+function hit(r,e){selected=r;if(!me.city){openPicker();return}
+ const now=Date.now();stamps=stamps.filter(t=>now-t<1000);if(stamps.length>=15){toast("Slow down! Max 15 clicks/sec");return}stamps.push(now);
+ pending[r]=(pending[r]||0)+1;add(r,me.city,1);me.clicks++;
+ const f=document.createElement("div");f.className="pop";f.textContent="+1";f.style.left=e.clientX+"px";f.style.top=e.clientY+"px";f.style.color=COLOR[me.city];document.body.appendChild(f);setTimeout(()=>f.remove(),700);paint();}
+// ---- backend
+async function rpc(fn,body){const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:"POST",headers:{"apikey":SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify(body||{})});if(!r.ok)throw new Error(fn+" "+r.status);return r.json()}
+let inflight={};
+async function flush(){if(!LIVE||!Object.keys(pending).length)return;const b=pending;pending={};inflight=b;
+ const requeue=()=>{for(const k in b)pending[k]=(pending[k]||0)+b[k]};
+ try{let res=await rpc("add_clicks",{p_player:me.id,p_batch:b});
+  if(!res.ok&&/city/i.test(res.error||"")&&me.city){await rpc("set_city",{p_player:me.id,p_city:me.city});res=await rpc("add_clicks",{p_player:me.id,p_batch:b})}
+  if(!res.ok){if(/fast/i.test(res.error||""))requeue();else toast(res.error||"Rejected")}
+  else if(res.city&&res.city!==me.city){me.city=res.city;localStorage.cycCity=res.city}}
+ catch(e){toast("Connection problem — retrying");requeue()}
+ inflight={}}
+async function poll(){if(!LIVE||document.hidden)return;try{const s=await rpc("get_state");const n={};REGIONS.forEach(r=>n[r]={});s.scores.forEach(x=>{if(n[x.r])n[x.r][x.c]=x.p});
+ for(const q of [pending,inflight])for(const r in q)if(n[r])n[r][me.city]=(n[r][me.city]||0)+q[r];state=n;$("#online").textContent=s.players_this_week+" players this week";paint()}catch(e){$("#online").textContent="Offline"}}
+// demo bots
+function bots(){if(LIVE)return;for(let k=0;k<6;k++){const i=Math.floor(Math.random()**2.2*CITIES.length),c=CITIES[i];const r=Math.random()<.6?c[3]:REGIONS[Math.floor(Math.random()*REGIONS.length)];add(r,c[0],1+Math.floor(Math.random()*4))}paint()}
+// ---- team choice
+async function setCity(c){if(LIVE){try{const r=await rpc("set_city",{p_player:me.id,p_city:c});if(!r.ok){toast(r.error);c=r.city||me.city}}catch(e){toast("Could not save city: "+e.message)}}
+ me.city=c;localStorage.cycCity=c;closePicker();paint()}
+function openPicker(){$("#note").textContent=detectNote;$("#picker").showModal()}
+function closePicker(){$("#picker").close()}
+async function detect(){try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),4000);const g=await (await fetch("https://get.geojs.io/v1/ip/geo.json",{signal:ctl.signal})).json();
+ if(g.country_code!=="NZ"){detectNote="You don't appear to be in New Zealand. Pick the city you support.";return null}
+ const la=+g.latitude,lo=+g.longitude;let b=OTHER,d=1e9;CITIES.forEach(c=>{const e=Math.hypot((c[2]-lo)*COS,c[1]-la)*111;if(e<d){d=e;b=c[0]}});if(d>40)b=OTHER;
+ detectNote=`Your connection suggests ${b}. Internet location is often wrong in NZ — change it if needed.`;return b}catch(e){detectNote="Couldn't detect your location. Please pick your city.";return null}}
+// ---- countdown to Sunday 8pm Auckland
+function aklNow(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-NZ",{timeZone:"Pacific/Auckland",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return new Date(Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute,+p.second))}
+function tick(){const n=aklNow();const t=new Date(n);t.setUTCHours(20,0,0,0);t.setUTCDate(t.getUTCDate()+((7-t.getUTCDay())%7));if(t<=n)t.setUTCDate(t.getUTCDate()+7);
+ let s=Math.floor((t-n)/1000);const d=Math.floor(s/86400);s%=86400;$("#cd").textContent=`${d}d ${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove("on"),2200)}
+// ---- init
+document.addEventListener("DOMContentLoaded",async()=>{
+ $("#mode").textContent=LIVE?"LIVE":"DEMO · simulated players";$("#mode").className=LIVE?"live":"demo";
+ $("#citysel").innerHTML=TEAMS.map(t=>`<option>${t}</option>`).join("");
+ $("#pickok").addEventListener("click",()=>setCity($("#citysel").value));
+ $("#change").addEventListener("click",()=>{if(me.city)$("#citysel").value=me.city;openPicker()});
+ drawMap();paint();tick();setInterval(tick,30000);
+ if(LIVE){if(me.city)setCity(me.city);setInterval(flush,1500);setInterval(poll,3000);poll()}else{setInterval(bots,700);$("#online").textContent="Demo mode"}
+ if(!me.city){const g=await detect();if(g)$("#citysel").value=g;openPicker()}});
+</script></body></html>
